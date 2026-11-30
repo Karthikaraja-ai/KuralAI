@@ -281,14 +281,173 @@ def run_all_tests():
     log("  ✓ Demo mode supports CS, ML, Math, Digital Electronics, and two-way translations.")
 
     # 10. Health Check Endpoint
-    log("\n[10/10] Testing /health Endpoint...")
+    log("\n[10/13] Testing /health Endpoint...")
     h = run_async(health_check())
     assert h.status == "healthy"
     assert h.app_name == "KuralAI"
     log(f"  ✓ Health check reports: Provider={h.ai_provider}, is_demo_mode={h.is_demo_mode}")
 
+    # 11. Auth Security Suite
+    log("\n[11/13] Testing Auth Security (PBKDF2 Password Hashing & JWT Tokens)...")
+    from app.services.auth_security import (
+        hash_password,
+        verify_password,
+        create_access_token,
+        decode_access_token,
+    )
+    raw_pass = "SecurePass123!"
+    pw_hash = hash_password(raw_pass)
+    assert pw_hash != raw_pass
+    assert verify_password(raw_pass, pw_hash) is True
+    assert verify_password("WrongPassword", pw_hash) is False
+    # Ensure two hashes of the same password produce distinct salts
+    pw_hash2 = hash_password(raw_pass)
+    assert pw_hash != pw_hash2
+    assert verify_password(raw_pass, pw_hash2) is True
+
+    # JWT generation and decoding
+    test_token = create_access_token(user_id=42, email="student@kuralai.edu")
+    payload = decode_access_token(test_token)
+    assert payload is not None
+    assert payload.get("sub") == "42"
+    assert payload.get("email") == "student@kuralai.edu"
+
+    # Expired token handling
+    from datetime import timedelta
+    expired_token = create_access_token(user_id=42, email="student@kuralai.edu", expires_delta=timedelta(seconds=-10))
+    assert decode_access_token(expired_token) is None
+    log("  ✓ PBKDF2 salting, password verification, and JWT expiration validation passed.")
+
+    # 12. Database Session & Multi-User Ownership Isolation Suite
+    log("\n[12/13] Testing SQLite Database Persistence & User Isolation...")
+    import uuid
+    from app.db.session import (
+        create_user,
+        get_user_by_email,
+        get_user_by_id,
+        create_conversation,
+        get_conversation,
+        get_conversation_messages,
+        list_user_conversations,
+        rename_conversation,
+        delete_conversation,
+        save_message,
+    )
+
+    # Register User A and User B
+    email_a = f"usera_{uuid.uuid4().hex[:6]}@kuralai.edu"
+    email_b = f"userb_{uuid.uuid4().hex[:6]}@kuralai.edu"
+    user_a = create_user(email_a, "User A", hash_password("passA"))
+    user_b = create_user(email_b, "User B", hash_password("passB"))
+    assert user_a is not None and user_b is not None
+    assert user_a["id"] != user_b["id"]
+
+    # Verify duplicate email returns None
+    assert create_user(email_a, "Duplicate", hash_password("passA")) is None
+
+    # User A creates a conversation
+    conv_a = create_conversation(user_a["id"], "User A Topic")
+    assert conv_a["title"] == "User A Topic"
+    assert conv_a["user_id"] == user_a["id"]
+
+    # User A adds messages
+    save_message(conv_a["id"], "user", "Explain Binary Search in Tanglish")
+    save_message(conv_a["id"], "assistant", "Binary search na divide and conquer algorithm.")
+
+    # User A can retrieve their conversation and messages
+    loaded_conv_a = get_conversation(conv_a["id"], user_id=user_a["id"])
+    assert loaded_conv_a is not None
+    msgs_a = get_conversation_messages(conv_a["id"])
+    assert len(msgs_a) == 2
+    assert msgs_a[0]["content"] == "Explain Binary Search in Tanglish"
+
+    # Multi-User Isolation: User B CANNOT view User A's conversation
+    loaded_by_b = get_conversation(conv_a["id"], user_id=user_b["id"])
+    assert loaded_by_b is None, "Security violation: User B was able to view User A's conversation!"
+
+    # Multi-User Isolation: User B CANNOT rename User A's conversation
+    assert rename_conversation(conv_a["id"], user_b["id"], "Hacked Title") is False
+
+    # Multi-User Isolation: User B CANNOT delete User A's conversation
+    assert delete_conversation(conv_a["id"], user_id=user_b["id"]) is False
+
+    # Verify conversation is intact after User B's failed attempts
+    assert get_conversation(conv_a["id"], user_id=user_a["id"]) is not None
+
+    # User A can rename and delete their own conversation
+    assert rename_conversation(conv_a["id"], user_a["id"], "DSA Mastery") is True
+    assert delete_conversation(conv_a["id"], user_id=user_a["id"]) is True
+    assert get_conversation(conv_a["id"], user_id=user_a["id"]) is None
+    log("  ✓ Full CRUD and strict multi-tenant ownership isolation verified.")
+
+    # 13. FastAPI Full Platform Endpoints Suite
+    log("\n[13/13] Testing FastAPI Endpoints (Register, Login, Me, Conversation Chat)...")
+    from app.main import (
+        register,
+        login,
+        get_current_user_profile,
+        list_conversations,
+        create_new_conversation,
+        update_conversation_title,
+        remove_conversation,
+        send_conversation_message,
+    )
+    from app.models.schemas import (
+        UserRegisterRequest,
+        UserLoginRequest,
+        ConversationCreateRequest,
+        ConversationUpdateRequest,
+        ConversationChatRequest,
+    )
+
+    unique_email = f"student_{uuid.uuid4().hex[:6]}@college.edu"
+    reg_req = UserRegisterRequest(email=unique_email, password="password123", full_name="Tamil Student")
+    auth_res = run_async(register(reg_req))
+    assert auth_res.user.email == unique_email
+    assert auth_res.user.name == "Tamil Student"
+    token = auth_res.token
+
+    # Verify Login
+    login_req = UserLoginRequest(email=unique_email, password="password123")
+    login_res = run_async(login(login_req))
+    assert login_res.user.id == auth_res.user.id
+
+    # Create current user dict representing decoded user
+    current_u = {"id": auth_res.user.id, "email": auth_res.user.email, "name": auth_res.user.name}
+
+    # Verify Me Profile
+    me_profile = run_async(get_current_user_profile(current_user=current_u))
+    assert me_profile.email == unique_email
+
+    # Create Conversation via Endpoint
+    c_req = ConversationCreateRequest(title="Exam Revision")
+    conv_created = run_async(create_new_conversation(c_req, current_user=current_u))
+    assert conv_created.title == "Exam Revision"
+
+    # List conversations
+    conv_list = run_async(list_conversations(q="Exam", current_user=current_u))
+    assert len(conv_list) >= 1
+    assert any(c.id == conv_created.id for c in conv_list)
+
+    # Chat in Conversation (Persists user turn and assistant reply in DB)
+    chat_req = ConversationChatRequest(message="What is a Linked List in simple Tanglish?", target_language=LanguageCode.TANGLISH)
+    chat_reply = run_async(send_conversation_message(conv_created.id, chat_req, current_user=current_u))
+    assert chat_reply.reply is not None
+    assert len(chat_reply.reply) > 0
+    assert chat_reply.intent in [IntentType.TUTOR, IntentType.TRANSLATE, IntentType.GENERAL]
+
+    # Rename conversation via Endpoint
+    upd_req = ConversationUpdateRequest(title="DSA Revision Updated")
+    renamed_conv = run_async(update_conversation_title(conv_created.id, upd_req, current_user=current_u))
+    assert renamed_conv.title == "DSA Revision Updated"
+
+    # Clean up test conversation
+    del_res = run_async(remove_conversation(conv_created.id, current_user=current_u))
+    assert del_res["status"] == "deleted"
+    log("  ✓ End-to-end FastAPI Auth, Conversation CRUD, and Persistent Chat verified.")
+
     log("\n==================================================")
-    log("       ALL 10 VERIFICATION SUITES PASSED!         ")
+    log("       ALL 13 VERIFICATION SUITES PASSED!         ")
     log("==================================================")
 
 if __name__ == "__main__":

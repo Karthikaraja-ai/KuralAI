@@ -1,5 +1,5 @@
 import React from 'react';
-import { Volume2, VolumeX, Copy, Check, Sparkles, Terminal, HelpCircle } from 'lucide-react';
+import { Volume2, VolumeX, Copy, Check, Sparkles, Terminal } from 'lucide-react';
 import { ConversationTurn } from '../types';
 import { ModeBadge } from './ModeBadge';
 

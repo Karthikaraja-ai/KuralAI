@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { Volume2, BookOpen, Languages, Sparkles, Loader2 } from 'lucide-react';
+import { Volume2, BookOpen, Languages, Loader2 } from 'lucide-react';
 import { ConversationTurn } from '../types';
 import { MessageItem } from './MessageItem';
 import { SuggestedPrompts } from './SuggestedPrompts';

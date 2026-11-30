@@ -30,7 +30,6 @@ export const VoiceInputBar: React.FC<VoiceInputBarProps> = ({
   onSubmit,
 }) => {
   const [textInput, setTextInput] = useState('');
-  const [isEditingTranscript, setIsEditingTranscript] = useState(false);
   const [editableTranscript, setEditableTranscript] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -56,14 +55,12 @@ export const VoiceInputBar: React.FC<VoiceInputBarProps> = ({
     onSubmit(message);
     onResetTranscript();
     setEditableTranscript('');
-    setIsEditingTranscript(false);
   };
 
   const handleCancelTranscript = () => {
     onStopListening();
     onResetTranscript();
     setEditableTranscript('');
-    setIsEditingTranscript(false);
   };
 
   const hasRecognizedSpeech = Boolean(transcript || interimTranscript);
@@ -104,7 +101,6 @@ export const VoiceInputBar: React.FC<VoiceInputBarProps> = ({
                 value={editableTranscript || interimTranscript}
                 onChange={(e) => {
                   setEditableTranscript(e.target.value);
-                  setIsEditingTranscript(true);
                 }}
                 placeholder="Spoken words will appear here..."
                 className="w-full text-sm font-medium bg-white text-zinc-900 border border-zinc-200 rounded-lg px-3 py-2 pr-20 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-zinc-400"

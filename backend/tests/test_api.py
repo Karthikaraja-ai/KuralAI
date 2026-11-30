@@ -124,3 +124,48 @@ def test_scenario_6_follow_up():
         history=[ConversationTurn(role="user", content="Explain machine learning", intent=IntentType.TUTOR)]
     )
     assert "Additional Perspective" in res["reply"] or "Machine Learning" in res["concept"]
+
+def test_auth_hashing_and_jwt():
+    from app.services.auth_security import hash_password, verify_password, create_access_token, decode_access_token
+    h = hash_password("Secret123")
+    assert verify_password("Secret123", h) is True
+    assert verify_password("Wrong", h) is False
+
+    t = create_access_token(user_id=1, email="test@kuralai.edu", name="Student")
+    payload = decode_access_token(t)
+    assert payload is not None
+    assert payload["email"] == "test@kuralai.edu"
+
+def test_db_isolation_and_ownership():
+    import uuid
+    from app.db.session import (
+        create_user,
+        create_conversation,
+        get_conversation,
+        save_message,
+        get_conversation_messages,
+        rename_conversation,
+        delete_conversation,
+    )
+    from app.services.auth_security import hash_password
+
+    u1_email = f"u1_{uuid.uuid4().hex[:6]}@edu.in"
+    u2_email = f"u2_{uuid.uuid4().hex[:6]}@edu.in"
+    u1 = create_user(u1_email, "User One", hash_password("pass"))
+    u2 = create_user(u2_email, "User Two", hash_password("pass"))
+
+    conv = create_conversation(u1["id"], "Calculus Notes")
+    save_message(conv["id"], "user", "Integration formulas")
+    
+    # User 1 can access
+    assert get_conversation(conv["id"], user_id=u1["id"]) is not None
+    assert len(get_conversation_messages(conv["id"])) == 1
+
+    # User 2 CANNOT access or rename or delete User 1's conversation
+    assert get_conversation(conv["id"], user_id=u2["id"]) is None
+    assert rename_conversation(conv["id"], user_id=u2["id"], new_title="Stolen") is False
+    assert delete_conversation(conv["id"], user_id=u2["id"]) is False
+
+    # Cleanup by User 1
+    assert delete_conversation(conv["id"], user_id=u1["id"]) is True
+
