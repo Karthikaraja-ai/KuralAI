@@ -53,7 +53,7 @@ export const MessageItem: React.FC<MessageItemProps> = ({
         <div className="flex items-center justify-between border-b border-zinc-100 pb-2.5 mb-3">
           <div className="flex items-center gap-2">
             <span className="text-xs font-semibold text-zinc-900">Kural</span>
-            <ModeBadge intent={turn.intent} language={turn.language} />
+            <ModeBadge intent={turn.intent} language={turn.language} isDemoMode={turn.isDemoMode} />
           </div>
 
           <div className="flex items-center gap-1">

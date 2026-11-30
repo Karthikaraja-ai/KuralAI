@@ -26,7 +26,7 @@ export const Header: React.FC<HeaderProps> = ({ health, onClearSession, hasMessa
               ) : (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/60">
                   <Sparkles className="w-3 h-3" />
-                  Live AI
+                  {health?.ai_provider || 'Live AI'}
                 </span>
               )}
             </div>

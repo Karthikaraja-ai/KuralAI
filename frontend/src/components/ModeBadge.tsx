@@ -5,9 +5,10 @@ import { IntentType } from '../types';
 interface ModeBadgeProps {
   intent?: IntentType;
   language?: string;
+  isDemoMode?: boolean;
 }
 
-export const ModeBadge: React.FC<ModeBadgeProps> = ({ intent, language }) => {
+export const ModeBadge: React.FC<ModeBadgeProps> = ({ intent, language, isDemoMode }) => {
   if (!intent) return null;
 
   const getBadgeConfig = () => {
@@ -52,6 +53,17 @@ export const ModeBadge: React.FC<ModeBadgeProps> = ({ intent, language }) => {
       {language && (
         <span className="text-[11px] text-zinc-400 font-medium uppercase tracking-wider">
           {language}
+        </span>
+      )}
+      {isDemoMode !== undefined && (
+        <span
+          className={`text-[10px] px-1.5 py-0.2 rounded font-medium ${
+            isDemoMode
+              ? 'bg-amber-50 text-amber-700 border border-amber-200/60'
+              : 'bg-emerald-50 text-emerald-700 border border-emerald-200/60'
+          }`}
+        >
+          {isDemoMode ? 'Demo' : 'Live AI'}
         </span>
       )}
     </div>

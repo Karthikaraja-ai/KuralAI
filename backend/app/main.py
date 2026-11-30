@@ -2,7 +2,6 @@
 KuralAI FastAPI Application Server
 Provides unified voice assistant, tutoring, translation, and language APIs.
 """
-from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from .config import settings
@@ -17,6 +16,7 @@ from .models.schemas import (
 )
 from .services.tutor_translator import assistant_engine
 from .services.language import detect_language
+from .services.ai_provider import AIProviderException, AIConfigurationException
 from .db.session import init_db, save_turn, get_session_history
 
 # Initialize database on startup
@@ -40,12 +40,19 @@ app.add_middleware(
 @app.get("/health", response_model=HealthResponse)
 @app.get("/api/health", response_model=HealthResponse)
 async def health_check():
-    provider_name = "Gemini API" if settings.GEMINI_API_KEY else "Local High-Fidelity Demo Engine"
+    provider_type = settings.resolved_provider
+    if provider_type == "gemini":
+        provider_name = f"Gemini API ({settings.GEMINI_MODEL})"
+    elif provider_type == "openai":
+        provider_name = f"OpenAI ({settings.OPENAI_MODEL})"
+    else:
+        provider_name = "Local High-Fidelity Demo Engine"
+
     return HealthResponse(
         status="healthy",
         version=settings.VERSION,
         app_name=settings.APP_NAME,
-        is_demo_mode=not settings.has_ai_key,
+        is_demo_mode=settings.is_demo_mode,
         ai_provider=provider_name
     )
 
@@ -73,6 +80,11 @@ async def chat_endpoint(req: ChatRequest):
         )
 
         return response
+    except (AIProviderException, AIConfigurationException) as e:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=str(e)
+        )
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -83,6 +95,11 @@ async def chat_endpoint(req: ChatRequest):
 async def translate_endpoint(req: TranslationRequest):
     try:
         return await assistant_engine.direct_translate(req)
+    except (AIProviderException, AIConfigurationException) as e:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=str(e)
+        )
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
@@ -93,6 +110,11 @@ async def translate_endpoint(req: TranslationRequest):
 async def tutor_endpoint(req: TutorRequest):
     try:
         return await assistant_engine.direct_tutor(req)
+    except (AIProviderException, AIConfigurationException) as e:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=str(e)
+        )
     except Exception as e:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,

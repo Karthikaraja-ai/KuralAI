@@ -1,6 +1,12 @@
+import os
 from typing import List
 from pydantic_settings import BaseSettings, SettingsConfigDict
-import os
+
+# Determine absolute path to root directory
+BACKEND_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+PROJECT_ROOT = os.path.abspath(os.path.join(BACKEND_DIR, ".."))
+ENV_PATH_ROOT = os.path.join(PROJECT_ROOT, ".env")
+ENV_PATH_LOCAL = os.path.join(BACKEND_DIR, ".env")
 
 class Settings(BaseSettings):
     APP_NAME: str = "KuralAI"
@@ -9,16 +15,24 @@ class Settings(BaseSettings):
     PORT: int = 8000
     CORS_ORIGINS: str = "http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173,http://localhost:80"
     
-    # AI Providers
-    GEMINI_API_KEY: str = ""
-    OPENAI_API_KEY: str = ""
-    AI_PROVIDER: str = "auto"  # 'auto', 'gemini', 'openai', or 'demo'
+    # AI Provider Selection: 'auto', 'gemini', 'openai', 'demo'
+    AI_PROVIDER: str = "auto"
     
-    # DB
+    # Gemini Configuration
+    GEMINI_API_KEY: str = ""
+    GEMINI_MODEL: str = "gemini-2.0-flash"
+    GEMINI_FALLBACK_MODEL: str = "gemini-1.5-flash"
+    
+    # OpenAI Configuration
+    OPENAI_API_KEY: str = ""
+    OPENAI_MODEL: str = "gpt-4o-mini"
+    OPENAI_BASE_URL: str = "https://api.openai.com/v1"
+    
+    # DB Configuration
     DATABASE_PATH: str = "kuralai.db"
     
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=[ENV_PATH_ROOT, ENV_PATH_LOCAL, ".env"],
         env_file_encoding="utf-8",
         extra="ignore"
     )
@@ -28,7 +42,31 @@ class Settings(BaseSettings):
         return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
 
     @property
-    def has_ai_key(self) -> bool:
-        return bool(self.GEMINI_API_KEY.strip() or self.OPENAI_API_KEY.strip())
+    def resolved_provider(self) -> str:
+        """
+        Resolves the actual provider to use: 'gemini', 'openai', or 'demo'.
+        In 'auto' mode:
+          1. If GEMINI_API_KEY is present -> 'gemini'
+          2. Else if OPENAI_API_KEY is present -> 'openai'
+          3. Else -> 'demo'
+        """
+        requested = (self.AI_PROVIDER or "auto").strip().lower()
+        if requested == "demo":
+            return "demo"
+        if requested == "gemini":
+            return "gemini"
+        if requested == "openai":
+            return "openai"
+        
+        # 'auto' mode
+        if self.GEMINI_API_KEY.strip():
+            return "gemini"
+        if self.OPENAI_API_KEY.strip():
+            return "openai"
+        return "demo"
+
+    @property
+    def is_demo_mode(self) -> bool:
+        return self.resolved_provider == "demo"
 
 settings = Settings()

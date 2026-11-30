@@ -18,8 +18,9 @@ from .intent import classify_intent
 from .ai_provider import get_ai_provider
 
 class UnifiedAssistantEngine:
-    def __init__(self):
-        self.provider = get_ai_provider()
+    @property
+    def provider(self):
+        return get_ai_provider()
 
     async def process_chat(self, req: ChatRequest) -> ChatResponse:
         detected_lang = detect_language(req.message)
@@ -31,7 +32,7 @@ class UnifiedAssistantEngine:
         else:
             intent = classify_intent(req.message, req.conversation_history)
 
-        # Generate response
+        # Generate response using active AI provider
         result = await self.provider.generate_response(
             message=req.message,
             intent=intent,
@@ -49,7 +50,7 @@ class UnifiedAssistantEngine:
             intent=intent,
             detected_language=detected_lang,
             response_language=target_lang,
-            is_demo_mode=result.get("is_demo_mode", True),
+            is_demo_mode=result.get("is_demo_mode", False),
             everyday_example=result.get("everyday_example"),
             steps=result.get("steps"),
             code_or_formula=result.get("code_or_formula"),
@@ -62,7 +63,7 @@ class UnifiedAssistantEngine:
         target_lang = req.target_language.value if req.target_language != LanguageCode.AUTO else ("ta" if detected_source == "en" else "en")
 
         result = await self.provider.generate_response(
-            message=f"Translate: '{req.text}'",
+            message=f"Translate the following text accurately into {target_lang.upper()}:\n\n\"{req.text}\"",
             intent=IntentType.TRANSLATE,
             target_language=target_lang,
             detected_language=detected_source
@@ -84,7 +85,7 @@ class UnifiedAssistantEngine:
             detected_source=detected_source,
             target_language=target_lang,
             audio_text=audio_text,
-            is_demo_mode=result.get("is_demo_mode", True)
+            is_demo_mode=result.get("is_demo_mode", False)
         )
 
     async def direct_tutor(self, req: TutorRequest) -> TutorResponse:
@@ -107,7 +108,7 @@ class UnifiedAssistantEngine:
             practice_question=result.get("practice_question"),
             response_language=target_lang,
             follow_up_suggestions=result.get("follow_up_suggestions", []),
-            is_demo_mode=result.get("is_demo_mode", True)
+            is_demo_mode=result.get("is_demo_mode", False)
         )
 
 assistant_engine = UnifiedAssistantEngine()
