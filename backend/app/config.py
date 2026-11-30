@@ -20,8 +20,8 @@ class Settings(BaseSettings):
     
     # Gemini Configuration
     GEMINI_API_KEY: str = ""
-    GEMINI_MODEL: str = "gemini-2.0-flash"
-    GEMINI_FALLBACK_MODEL: str = "gemini-1.5-flash"
+    GEMINI_MODEL: str = "gemini-3-flash-preview"
+    GEMINI_FALLBACK_MODEL: str = "gemini-3.1-flash-lite"
     
     # OpenAI Configuration
     OPENAI_API_KEY: str = ""
