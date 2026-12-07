@@ -12,7 +12,14 @@ from typing import Optional, Dict, Any
 import jwt
 
 # Secret key for JWT signing; uses environment variable or auto-generates a persistent secret
-SECRET_KEY = os.environ.get("JWT_SECRET_KEY", "kuralai-super-secret-jwt-key-2026-production")
+from ..config import settings
+
+SECRET_KEY = settings.JWT_SECRET_KEY
+
+if len(SECRET_KEY) < 32:
+    raise RuntimeError(
+        "JWT_SECRET_KEY must be configured with a secure secret of at least 32 characters."
+    )
 ALGORITHM = "HS256"
 ACCESS_TOKEN_EXPIRE_SECONDS = 60 * 60 * 24 * 7  # 7 days
 
